@@ -1,0 +1,11 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // The website no longer accesses Firestore directly. Backend Admin SDK
+    // export tooling uses trusted credentials and does not rely on client rules.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://soulnix.github.io/vansh-tree/sitemap.xml

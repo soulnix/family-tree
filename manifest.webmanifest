@@ -1,0 +1,19 @@
+{
+  "name": "वंश बेल खोज · Family Tree Search",
+  "short_name": "वंश बेल",
+  "description": "एक गाँव की परिवार वंश-बेल खोजें।",
+  "lang": "hi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9e4dc",
+  "theme_color": "#e9e4dc",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
