@@ -68,15 +68,7 @@ function createFirebaseAdapter(apiBaseUrl) {
       if (!baseUrl) throw new Error('API_BASE_URL_MISSING');
       const app = initializeApp(firebaseConfig);
       auth = getAuth(app);
-
-console.log('[Firebase diagnostic]', {
-  appCreated: Boolean(app),
-  authCreated: Boolean(auth),
-  projectId: auth?.app?.options?.projectId
-});
-
-await auth.authStateReady();
-console.log('[Firebase diagnostic] Auth initialization completed');
+      await auth.authStateReady();
     },
 
     async listCastes() {
@@ -113,26 +105,16 @@ console.log('[Firebase diagnostic] Auth initialization completed');
 
     async signIn(email, password) {
       let credential;
-      if (!auth) {
-  console.error('Firebase Auth was not initialized before login.');
-  throw new Error('FIREBASE_AUTH_NOT_INITIALIZED');
-}
+      if (!auth) throw new Error('FIREBASE_AUTH_NOT_INITIALIZED');
       try {
-        credential = await signInWithEmailAndPassword(auth, email, password)console.log('[Firebase login diagnostic]', {
-  authExists: Boolean(auth),
-  authHasApp: Boolean(auth?.app),
-  projectId: auth?.app?.options?.projectId
-});
-
-credential = await signInWithEmailAndPassword(auth, email, password);
+        credential = await signInWithEmailAndPassword(auth, email, password);
       } catch (error) {
-  console.error('Firebase sign-in failed:', {
-    code: error.code,
-    message: error.message
-  });
-
-  throw new Error(error.code || 'INVALID_LOGIN');
-}
+        console.error('Firebase sign-in failed:', {
+          code: error.code,
+          message: error.message,
+        });
+        throw new Error(error.code || 'INVALID_LOGIN');
+      }
       try {
         await credential.user.getIdToken(true);
         await get('/api/auth/me');
