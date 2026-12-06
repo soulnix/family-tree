@@ -4,7 +4,7 @@
 'use strict';
 
 const CONFIG = {
-  API_BASE_URL: '', // Set to the deployed Render service URL (for example https://your-service.onrender.com).
+  API_BASE_URL: 'https://family-tree-uzd3.onrender.com', // Set to the deployed Render service URL (for example https://your-service.onrender.com).
 };
 
 /* Discard legacy cached demo trees before the live database is used. */
