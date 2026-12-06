@@ -33,7 +33,7 @@ The Neon CLI writes its connection values to the repository-root `.env.local`. T
 | `FRONTEND_ORIGIN` | Comma-separated exact browser origins allowed by CORS (production Pages origin and approved local origins) |
 | `NODE_ENV` | Set to `production` on Render |
 
-The browser Firebase web config remains in `js/firebase.js` and is not a service-account credential. Do not place `FIREBASE_PRIVATE_KEY` or `DATABASE_URL` in `js/`, GitHub Pages settings, or frontend build output. Create the single admin account manually in Firebase Console, add the deployed website host to Firebase Authentication's authorized domains, then assign its claim from a trusted local environment:
+The browser Firebase web config remains in [`frontend/js/firebase.js`](../frontend/js/firebase.js) and is not a service-account credential. Do not place `FIREBASE_PRIVATE_KEY` or `DATABASE_URL` in `frontend/`, GitHub Pages settings, or frontend build output. Create the single admin account manually in Firebase Console, add the deployed website host to Firebase Authentication's authorized domains, then assign its claim from a trusted local environment:
 
 ```sh
 node scripts/grant-admin-claim.js admin@example.com
@@ -89,7 +89,7 @@ Admin requests send `Authorization: Bearer <Firebase ID token>`. Every protected
 
 ## GitHub Pages deployment
 
-The workflow in `.github/workflows/pages.yml` stages only the static frontend into `_site`; backend files and secrets are not included in the Pages artifact. In `js/config.js`, set `API_BASE_URL` to your real Render service URL. Then set the repository's Pages source to **GitHub Actions**. Confirm that the actual Pages origin is allowed in Render's `FRONTEND_ORIGIN`.
+The workflow in `.github/workflows/pages.yml` stages only files from `frontend/` into `_site`; backend files and secrets are not included in the Pages artifact. In [`frontend/js/config.js`](../frontend/js/config.js), set `API_BASE_URL` to your real Render service URL. Then set the repository's Pages source to **GitHub Actions**. Confirm that the actual Pages origin is allowed in Render's `FRONTEND_ORIGIN`.
 
 ## Safe Firestore migration
 

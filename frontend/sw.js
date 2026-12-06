@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'vansh-bel-shell-v7';
+const CACHE_NAME = 'vansh-bel-shell-v8';
 const SHELL_FILES = [
   './',
   './index.html',

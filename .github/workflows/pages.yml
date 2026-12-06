@@ -23,8 +23,8 @@ jobs:
       - name: Stage frontend-only Pages artifact
         run: |
           mkdir -p _site/js
-          cp index.html styles.css privacy.html icon.svg manifest.webmanifest robots.txt sitemap.xml sw.js _site/
-          cp -R js/. _site/js/
+          cp frontend/index.html frontend/styles.css frontend/privacy.html frontend/icon.svg frontend/manifest.webmanifest frontend/robots.txt frontend/sitemap.xml frontend/sw.js _site/
+          cp -R frontend/js/. _site/js/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
