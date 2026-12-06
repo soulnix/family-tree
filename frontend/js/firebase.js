@@ -108,8 +108,13 @@ function createFirebaseAdapter(apiBaseUrl) {
       try {
         credential = await signInWithEmailAndPassword(auth, email, password);
       } catch (error) {
-        throw new Error('INVALID_LOGIN');
-      }
+  console.error('Firebase sign-in failed:', {
+    code: error.code,
+    message: error.message
+  });
+
+  throw new Error(error.code || 'INVALID_LOGIN');
+}
       try {
         await credential.user.getIdToken(true);
         await get('/api/auth/me');
