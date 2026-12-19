@@ -39,7 +39,7 @@ function footerHTML() {
     '<nav class="foot-links" aria-label="' + esc(T.footer_links) + '">' +
       '<a href="#admin">' + esc(T.admin_link) + '</a>' +
       '<a href="privacy.html">' + esc(T.privacy_link) + '</a>' +
-      '<a class="btn btn-sm developer-link" href="https://github.com/soulnix" target="_blank" rel="noopener noreferrer">' +
+      '<a class="btn btn-sm developer-link" href="https://im-soulnix.netlify.app/" target="_blank" rel="noopener noreferrer">' +
         esc(T.developer_link) + '</a>' +
     '</nav>' +
   '</footer>';
