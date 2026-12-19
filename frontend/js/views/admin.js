@@ -29,29 +29,29 @@ function statsPanelHTML() {
     casteCounts[gotra.caste_id] = (casteCounts[gotra.caste_id] || 0) + (gotraCounts[gotra.id] || 0);
   });
   const row = (label, count) => '<div class="stats-row"><span>' + esc(label) + '</span><b>' + count + '</b></div>';
-  return '<section class="panel stats-panel" aria-labelledby="stats-title">' +
-    '<h2 id="stats-title" class="panel-title">' + icon('note') + esc(T.stats_title) + '</h2>' +
+  return '<details class="panel stats-panel collapsible" id="stats-details"' + (state.admin.statsOpen ? ' open' : '') + '>' +
+    '<summary class="panel-title collapsible-title">' + icon('note') + esc(T.stats_title) + ' <span class="badge">' + people.length + '</span></summary>' +
     '<div class="stats-summary"><span class="tag accent">' + esc(T.stats_people) + ': ' + people.length + '</span>' +
       '<span class="tag">' + esc(T.stats_castes) + ': ' + state.castes.length + '</span>' +
       '<span class="tag">' + esc(T.stats_gotras) + ': ' + gotras.length + '</span></div>' +
     '<div class="stats-grid">' +
-      '<section class="stats-column"><h3>' + esc(T.stats_castes) + '</h3>' +
+      '<section class="stats-column" style="max-height:260px;overflow-y:auto"><h3>' + esc(T.stats_castes) + '</h3>' +
         (state.castes.map(caste => row(casteLabel(caste), casteCounts[caste.id] || 0)).join('') || '<p class="hint">—</p>') + '</section>' +
-      '<section class="stats-column"><h3>' + esc(T.stats_gotras) + '</h3>' +
+      '<section class="stats-column" style="max-height:260px;overflow-y:auto"><h3>' + esc(T.stats_gotras) + '</h3>' +
         (gotras.map(gotra => row(gotraLabel(gotra), gotraCounts[gotra.id] || 0)).join('') || '<p class="hint">—</p>') + '</section>' +
-      '<section class="stats-column"><h3>' + esc(T.stats_generation) + '</h3>' +
+      '<section class="stats-column" style="max-height:260px;overflow-y:auto"><h3>' + esc(T.stats_generation) + '</h3>' +
         (Object.keys(generationCounts).sort((a, b) => Number(a) - Number(b)).map(gen => row(T.gen_n(gen), generationCounts[gen])).join('') || '<p class="hint">—</p>') + '</section>' +
     '</div>' +
     '<div class="form-row mt-s4"><button type="button" class="btn btn-sm" data-action="export-csv">' + icon('download') + esc(T.export_csv) + '</button></div>' +
-  '</section>';
+  '</details>';
 }
 function auditPanelHTML() {
   const entries = state.admin.audit || [];
   const operationLabel = operation => T['audit_' + String(operation || '').toLowerCase()] || operation;
   const rowSummary = row => row ? (row.name_hi || row.name_en || row.tree_no || row.id) : '—';
-  return '<section class="panel stats-panel" aria-labelledby="audit-title">' +
-    '<h2 id="audit-title" class="panel-title">' + icon('note') + esc(T.audit_title) + '</h2>' +
-    (entries.length ? '<div class="audit-list">' + entries.map(entry => {
+  return '<details class="panel stats-panel collapsible" id="audit-details"' + (state.admin.auditOpen ? ' open' : '') + '>' +
+    '<summary class="panel-title collapsible-title">' + icon('note') + esc(T.audit_title) + ' <span class="badge">' + entries.length + '</span></summary>' +
+    (entries.length ? '<div class="audit-list" style="max-height:420px;overflow-y:auto">' + entries.map(entry => {
       const before = entry.old_data;
       const after = entry.new_data;
       const details = JSON.stringify({ before: before, after: after }, null, 2);
@@ -61,7 +61,7 @@ function auditPanelHTML() {
         esc(new Date(entry.created_at).toLocaleString(state.lang === 'hi' ? 'hi-IN' : 'en')) + '</span></summary>' +
         '<pre>' + esc(details) + '</pre></details>';
     }).join('') + '</div>' : '<p class="hint">' + esc(T.audit_empty) + '</p>') +
-  '</section>';
+  '</details>';
 }
 function renderAdmin() {
   if (!state.admin.user) {
@@ -187,7 +187,7 @@ function renderAdmin() {
       '</section>' +
       '<section class="panel" aria-labelledby="pl-t">' +
         '<h2 id="pl-t" class="panel-title">' + icon('leaf') + esc(T.people_in) + (adm.gotraId && adm.people.length ? ' <span class="badge">' + adm.people.length + '</span>' : '') + '</h2>' +
-        '<div id="adm-list">' + listInner + '</div>' +
+        '<div id="adm-list" style="max-height:min(70vh,520px);overflow-y:auto;padding-right:6px">' + listInner + '</div>' +
       '</section>' +
     '</div>' +
     statsPanelHTML() +
@@ -345,6 +345,10 @@ function reassignChildrenFromAdmin(id) {
 }
 function bindAdmin() {
   const adm = state.admin;
+  const statsDetails = document.getElementById('stats-details');
+  if (statsDetails) statsDetails.addEventListener('toggle', () => { adm.statsOpen = statsDetails.open; });
+  const auditDetails = document.getElementById('audit-details');
+  if (auditDetails) auditDetails.addEventListener('toggle', () => { adm.auditOpen = auditDetails.open; });
   const loginForm = document.getElementById('adm-login');
   if (loginForm) loginForm.addEventListener('submit', async e => {
     e.preventDefault();
