@@ -289,145 +289,102 @@ function renderTreeDiagram(host, people, opts) {
   };
 }
 
+function treePeopleFromDOM(canvasEl) {
+  const nodeEls = Array.from(canvasEl.querySelectorAll('.tree-node'));
+  const edgeEls = Array.from(canvasEl.querySelectorAll('.tree-edge'));
+  if (!nodeEls.length) return null;
+
+  const boxes = nodeEls.map((el, i) => {
+    const st = getComputedStyle(el);
+    const x = parseFloat(el.style.left) || 0;
+    const y = parseFloat(el.style.top) || 0;
+    const text = sel => { const t = el.querySelector(sel); return t ? t.textContent.trim() : ''; };
+    return {
+      id: i + 1, father_id: null, order: x,                     // order = left-to-right position on screen
+      x, y, w: parseFloat(st.width), h: parseFloat(st.height),
+      first: text('.tn-name'), second: text('.tn-sec'),
+      hl: el.matches('.is-hit, .is-genhl, .is-selected'),
+    };
+  });
+
+  const nearest = (px, py, anchor) => {
+    let best = null, bestDist = Infinity;
+    boxes.forEach(b => {
+      const a = anchor(b), d = Math.hypot(a[0] - px, a[1] - py);
+      if (d < bestDist) { bestDist = d; best = b; }
+    });
+    return bestDist <= 24 ? best : null;
+  };
+  const bottomOf = b => [b.x + b.w / 2, b.y + b.h];
+  const topOf = b => [b.x + b.w / 2, b.y];
+
+  let linked = 0;
+  edgeEls.forEach(edge => {
+    if (typeof edge.getTotalLength !== 'function') return;
+    const len = edge.getTotalLength();
+    if (!len) return;
+    const a = edge.getPointAtLength(0), b = edge.getPointAtLength(len);
+    // normal direction: father (bottom) -> son (top); also accept a reversed path
+    let father = nearest(a.x, a.y, bottomOf), son = nearest(b.x, b.y, topOf);
+    if (!(father && son)) { father = nearest(b.x, b.y, bottomOf); son = nearest(a.x, a.y, topOf); }
+    if (father && son && father !== son && son.father_id === null) { son.father_id = father.id; linked++; }
+  });
+
+  // if most connector lines could not be matched, the page is built differently
+  // than expected: tell the caller to use the old export instead of guessing
+  if (nodeEls.length > 1 && linked < (nodeEls.length - 1) * 0.6) return null;
+  return boxes;
+}
+
+// File name from the selected gotra and caste, e.g. "panghal-kumhar.png".
+// It reads the caste and gotra drop-downs on the page (English part of the label
+// when there is one). If it cannot find them it uses "family-tree.png".
+function treeFileName() {
+  const slug = text => String(text || '').normalize('NFC').toLowerCase()
+    .replace(/[^a-z0-9\u0900-\u097f]+/g, '-').replace(/^-+|-+$/g, '');
+  const englishPart = label => {
+    const parts = String(label || '').split(/[·|/()]/).map(x => x.trim()).filter(Boolean);
+    return parts.find(x => /[a-z]/i.test(x)) || parts[0] || '';
+  };
+  const picked = pattern => {
+    const select = Array.from(document.querySelectorAll('select'))
+      .find(s => pattern.test((s.id || '') + ' ' + (s.name || '')) && s.value);
+    const option = select && select.selectedOptions[0];
+    return option ? englishPart(option.textContent) : '';
+  };
+  const name = [slug(picked(/gotra/i)), slug(picked(/caste/i))].filter(Boolean).join('-');
+  return (name || 'family-tree') + '.png';
+}
+
 async function downloadTreePNG() {
   const treeCanvas = document.querySelector('#tree-canvas .tree-canvas');
   if (!treeCanvas) return;
-
   try {
-    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const people = (typeof downloadTreeImageLTR === 'function') ? treePeopleFromDOM(treeCanvas) : null;
+    if (!people) return downloadTreePNGScreenLayout();           // safe fallback: the old top-down picture
 
-    const width = parseFloat(treeCanvas.style.width);
-    const height = parseFloat(treeCanvas.style.height);
-    if (!(width > 0 && height > 0)) throw new Error('Tree dimensions are invalid');
-
-    const pixelRatio = 2;
-    const image = document.createElement('canvas');
-    image.width = Math.ceil(width * pixelRatio);
-    image.height = Math.ceil(height * pixelRatio);
-    const ctx = image.getContext('2d');
-    if (!ctx) throw new Error('Canvas is unavailable');
-    ctx.scale(pixelRatio, pixelRatio);
-
+    // use the same colours as the site (works in light and dark mode)
     const rootStyle = getComputedStyle(document.documentElement);
-    ctx.fillStyle = rootStyle.getPropertyValue('--bg').trim();
-    ctx.fillRect(0, 0, width, height);
+    const css = name => rootStyle.getPropertyValue(name).trim();
+    const pick = (selector, prop) => {
+      const el = treeCanvas.querySelector(selector);
+      const value = el ? getComputedStyle(el)[prop] : '';
+      return value && value !== 'rgba(0, 0, 0, 0)' && value !== 'none' ? value : '';
+    };
+    const colours = {
+      bg: css('--bg'), accent: css('--accent'), border: css('--hairline'),
+      box: pick('.tree-node', 'backgroundColor'),
+      text: pick('.tn-name', 'color'), muted: pick('.tn-sec', 'color'),
+      line: pick('.tree-edge', 'stroke'),
+    };
+    const options = { filename: treeFileName(), highlightDeepest: false };
+    Object.keys(colours).forEach(key => { if (colours[key]) options[key] = colours[key]; });
 
-    const canvasRect = treeCanvas.getBoundingClientRect();
-    const displayScale = canvasRect.width / width || 1;
-    const edgeEls = treeCanvas.querySelectorAll('.tree-edge');
-    edgeEls.forEach(edge => {
-      const style = getComputedStyle(edge);
-      ctx.strokeStyle = style.stroke;
-      ctx.lineWidth = parseFloat(style.strokeWidth) || 2;
-      ctx.lineCap = style.strokeLinecap;
-      ctx.lineJoin = style.strokeLinejoin;
-      ctx.globalAlpha = parseFloat(style.opacity) || 1;
-      ctx.stroke(new Path2D(edge.getAttribute('d')));
-    });
-    ctx.globalAlpha = 1;
-
-    function canvasFont(style) {
-      return [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
-    }
-
-    treeCanvas.querySelectorAll('.tree-genlab').forEach(label => {
-      const style = getComputedStyle(label);
-      ctx.font = canvasFont(style);
-      ctx.fillStyle = style.color;
-      ctx.textBaseline = 'top';
-      ctx.fillText(label.textContent, parseFloat(label.style.left) || 0, parseFloat(label.style.top) || 0);
-    });
-
-    function roundedRect(x, y, w, h, radius) {
-      const r = Math.min(radius, w / 2, h / 2);
-      ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.arcTo(x + w, y, x + w, y + h, r);
-      ctx.arcTo(x + w, y + h, x, y + h, r);
-      ctx.arcTo(x, y + h, x, y, r);
-      ctx.arcTo(x, y, x + w, y, r);
-      ctx.closePath();
-    }
-
-    const shadowPattern = /(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px(?:\s+(-?[\d.]+)px)?\s+(rgba?\([^)]*\))/g;
-    treeCanvas.querySelectorAll('.tree-node').forEach(node => {
-      const style = getComputedStyle(node);
-      const x = parseFloat(node.style.left) || 0;
-      const y = parseFloat(node.style.top) || 0;
-      const w = parseFloat(style.width);
-      const h = parseFloat(style.height);
-      const radius = parseFloat(style.borderRadius) || 0;
-      const shadows = Array.from(style.boxShadow.matchAll(shadowPattern));
-      ctx.save();
-      ctx.globalAlpha = parseFloat(style.opacity) || 1;
-      ctx.fillStyle = style.backgroundColor;
-
-      if (shadows.length) {
-        shadows.forEach(shadow => {
-          ctx.shadowOffsetX = parseFloat(shadow[1]);
-          ctx.shadowOffsetY = parseFloat(shadow[2]);
-          ctx.shadowBlur = parseFloat(shadow[3]);
-          ctx.shadowColor = shadow[5];
-          roundedRect(x, y, w, h, radius);
-          ctx.fill();
-        });
-      } else {
-        roundedRect(x, y, w, h, radius);
-        ctx.fill();
-      }
-      ctx.shadowColor = 'transparent';
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetX = 0;
-      ctx.shadowOffsetY = 0;
-
-      if (node.matches('.is-hit, .is-genhl, .is-selected')) {
-        ctx.strokeStyle = rootStyle.getPropertyValue('--accent').trim();
-        ctx.lineWidth = node.classList.contains('is-genhl') ? 3.5 : 2.5;
-        roundedRect(x, y, w, h, radius);
-        ctx.stroke();
-      }
-
-      const nodeRect = node.getBoundingClientRect();
-      node.querySelectorAll('.tn-root, .tn-name, .tn-sec, .tn-meta').forEach(text => {
-        const textStyle = getComputedStyle(text);
-        const rect = text.getBoundingClientRect();
-        const centerX = x + (rect.left - nodeRect.left + rect.width / 2) / displayScale;
-        const centerY = y + (rect.top - nodeRect.top + rect.height / 2) / displayScale;
-        ctx.font = canvasFont(textStyle);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = textStyle.color;
-
-        if (text.classList.contains('tn-root')) {
-          const badgeWidth = rect.width / displayScale + 16;
-          const badgeHeight = rect.height / displayScale + 4;
-          ctx.fillStyle = style.backgroundColor;
-          roundedRect(centerX - badgeWidth / 2, centerY - badgeHeight / 2, badgeWidth, badgeHeight, badgeHeight / 2);
-          ctx.fill();
-          ctx.strokeStyle = rootStyle.getPropertyValue('--hairline').trim();
-          ctx.lineWidth = 1;
-          ctx.stroke();
-          ctx.fillStyle = textStyle.color;
-        }
-        ctx.fillText(text.textContent, centerX, centerY, Math.max(20, w - 20));
-      });
-      ctx.restore();
-    });
-
-    const blob = await new Promise((resolve, reject) => {
-      image.toBlob(result => result ? resolve(result) : reject(new Error('PNG encoding failed')), 'image/png');
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'family-tree.png';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    await downloadTreeImageLTR(people, options);
     showToast(T.tree_downloaded, 'ok');
   } catch (error) {
     console.error('Could not export family tree image', error);
     showToast(T.tree_download_err, 'err');
   }
 }
+
